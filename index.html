@@ -104,6 +104,7 @@ li.task.out{animation:out .28s ease-in forwards}
 .bar i{display:block;width:100%;max-width:38px;border-radius:8px 8px 4px 4px;background:var(--track);height:0;transition:height .9s cubic-bezier(.2,.8,.2,1)}
 .bar.today i{background:var(--accent)}
 .bar em{font-style:normal;font-size:.72rem;min-height:1em}
+.btn.sm{padding:6px 12px;font-size:.78rem;border-radius:10px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,40px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;opacity:0;transition:.4s;pointer-events:none;max-width:90vw;text-align:center;z-index:5}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
@@ -148,7 +149,7 @@ li.task.out{animation:out .28s ease-in forwards}
 
     <section class="stats">
       <div class="card">
-        <h2>Ringkasan</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px"><h2 style="margin:0">Ringkasan</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost sm" id="rStat" type="button">Reset ringkasan</button><button class="btn ghost sm" id="rDone" type="button">Hapus tugas selesai</button></div></div>
         <div class="nums">
           <div class="num"><b id="sMin">0</b><span>menit fokus hari ini</span></div>
           <div class="num"><b id="sDone">0/0</b><span>tugas selesai</span></div>
@@ -285,6 +286,9 @@ li.task.out{animation:out .28s ease-in forwards}
   }
 
   renderTasks();renderStats();
+  function twoStep(id,label,fn){var b=$(id),t;b.onclick=function(){if(b.dataset.armed){clearTimeout(t);delete b.dataset.armed;b.textContent=label;fn();return}b.dataset.armed=1;b.textContent="Yakin? Klik lagi";t=setTimeout(function(){delete b.dataset.armed;b.textContent=label},3000)}}
+  twoStep("rStat","Reset ringkasan",function(){S.log={};S.tasks.forEach(function(t){t.pomo=0});save();renderTasks();renderStats();toast("Ringkasan direset.")});
+  twoStep("rDone","Hapus tugas selesai",function(){S.tasks=S.tasks.filter(function(t){return !t.done});if(!S.tasks.some(function(t){return t.id===S.active}))S.active=null;save();renderTasks();renderStats();drawTimer();toast("Tugas selesai dihapus.")});
   var c0=getTimer();total=c0.min*60;left=total;renderChips();var r=$("ring");r.classList.add("intro");
   requestAnimationFrame(function(){requestAnimationFrame(function(){drawTimer();setTimeout(function(){r.classList.remove("intro")},1600)})});
 })();
