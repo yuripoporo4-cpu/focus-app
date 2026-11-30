@@ -52,6 +52,21 @@ h2{font-size:1.05rem;font-weight:600;margin:0 0 14px}
 .btn.ghost{background:var(--track);color:var(--ink)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:22px}
+.chip{display:inline-flex;align-items:center;background:var(--track);border-radius:999px;color:var(--muted);transition:background .25s,color .25s}
+.chip button{border:0;background:none;color:inherit;font:inherit;font-size:.85rem;padding:7px 14px;cursor:pointer;border-radius:999px}
+.chip .del{padding:7px 12px 7px 0;font-size:1rem;line-height:1;opacity:.65}
+.chip small{opacity:.75;margin-left:6px}
+.chip[aria-current="true"]{background:var(--accent);color:var(--accent-ink)}
+.chip.rest[aria-current="true"]{background:var(--rest)}
+.chip.new{background:none;border:1.5px dashed var(--line)}
+.tform{display:none;width:100%;margin-bottom:22px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);text-align:left}
+.tform.open{display:block;animation:in .3s ease-out}
+.tform label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px}
+.tform input{width:100%;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.row{display:flex;gap:10px;margin-bottom:12px}
+.row>div{flex:1;min-width:0}
+.time b.long{font-size:clamp(2rem,10vw,3rem)}
 /* Tasks */
 .add{display:flex;gap:8px;margin-bottom:14px}
 .add input{flex:1;min-width:0;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:11px 14px}
@@ -103,11 +118,14 @@ li.task.out{animation:out .28s ease-in forwards}
 
   <main class="grid">
     <section class="card timer" id="timer" aria-label="Timer fokus">
-      <div class="modes" role="group" aria-label="Mode timer">
-        <button data-m="fokus" aria-pressed="true">Fokus</button>
-        <button data-m="pendek" aria-pressed="false">Istirahat</button>
-        <button data-m="panjang" aria-pressed="false">Istirahat panjang</button>
-      </div>
+      <div class="chips" id="chips" role="group" aria-label="Pilih timer"></div>
+      <form class="tform" id="tform" onsubmit="return false">
+        <div class="row"><div><label for="tName">Nama timer</label><input type="text" id="tName" maxlength="24" placeholder="Contoh: Belajar, Rapat, Olahraga"></div></div>
+        <div class="row"><div><label for="tH">Jam (maks. 12)</label><input type="number" id="tH" min="0" max="12" value="0"></div><div><label for="tM">Menit</label><input type="number" id="tM" min="0" max="59" value="25"></div></div>
+        <label>Jenis (Fokus dihitung di statistik)</label>
+        <div class="modes" id="kind" style="margin:0 0 14px;width:fit-content"><button type="button" data-k="fokus" aria-pressed="true">Fokus</button><button type="button" data-k="rest" aria-pressed="false">Istirahat</button></div>
+        <button class="btn" id="tSave" type="button">Simpan timer</button>
+      </form>
       <div class="ringbox">
         <svg viewBox="0 0 220 220" aria-hidden="true"><circle class="ring-bg" cx="110" cy="110" r="96"/><circle class="ring" id="ring" cx="110" cy="110" r="96"/></svg>
         <div class="time"><b id="clock" role="timer">25:00</b><span id="now">Pilih tugas untuk difokuskan</span></div>
@@ -149,32 +167,34 @@ li.task.out{animation:out .28s ease-in forwards}
 <script>
 (function(){
   var $=function(id){return document.getElementById(id)};
-  var MODES={fokus:25,pendek:5,panjang:15};
+  
   var C=603.19, KEY="fokus-app-v1";
-  var S={tasks:[],log:{},active:null};
-  try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.tasks)S=p}}catch(e){}
+  var S={tasks:[],log:{},active:null,sel:1,timers:[{id:1,name:"Fokus",min:25,kind:"fokus"},{id:2,name:"Istirahat",min:5,kind:"rest"},{id:3,name:"Istirahat panjang",min:15,kind:"rest"}]};
+  try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.tasks){S.tasks=p.tasks;S.log=p.log||{};S.active=p.active||null;if(p.timers&&p.timers.length){S.timers=p.timers;S.sel=p.sel}}}}catch(e){}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
   function dayKey(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
   function esc(t){return t.replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
-  var mode="fokus",total=MODES.fokus*60,left=total,running=false,endAt=0,timerId=null;
+  var total=0,left=0,running=false,endAt=0,timerId=null;
+  function getTimer(){return S.timers.filter(function(t){return t.id===S.sel})[0]||S.timers[0]}
 
   $("date").textContent=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"});
 
-  function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+  function fmt(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60,p=function(n){return String(n).padStart(2,"0")};return (h?h+":":"")+p(m)+":"+p(c)}
   function drawTimer(){
-    $("clock").textContent=fmt(left);
+    $("clock").textContent=fmt(left);$("clock").classList.toggle("long",total>=3600);
     $("ring").style.strokeDashoffset=C*(1-left/total);
     document.title=(running?fmt(left)+" · ":"")+"Fokus";
     var t=S.tasks.filter(function(x){return x.id===S.active})[0];
-    $("now").textContent=mode!=="fokus"?"Waktunya rehat sejenak":(t?t.text:"Pilih tugas untuk difokuskan");
+    var c=getTimer();$("now").textContent=c.kind==="rest"?c.name:(t?c.name+" · "+t.text:c.name+" · pilih tugas");
     $("timer").classList.toggle("running",running);
-    $("timer").classList.toggle("rest",mode!=="fokus");
+    $("timer").classList.toggle("rest",c.kind==="rest");
     $("go").textContent=running?"Jeda":(left<total?"Lanjut":"Mulai");
   }
-  function setMode(m){
-    mode=m;total=MODES[m]*60;left=total;running=false;clearInterval(timerId);
-    document.querySelectorAll(".modes button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.m===m)});
+  function nextKind(k){var n=S.timers.filter(function(t){return t.kind===k})[0];select(n?n.id:S.sel)}
+  function select(id){
+    S.sel=id;var c=getTimer();total=c.min*60;left=total;running=false;clearInterval(timerId);save();renderChips();
+    
     drawTimer();
   }
   function tick(){
@@ -184,14 +204,14 @@ li.task.out{animation:out .28s ease-in forwards}
   }
   function finish(){
     running=false;clearInterval(timerId);left=0;drawTimer();
-    if(mode==="fokus"){
-      var k=dayKey();S.log[k]=(S.log[k]||0)+MODES.fokus;
+    var c=getTimer();if(c.kind==="fokus"){
+      var k=dayKey();S.log[k]=(S.log[k]||0)+c.min;
       var t=S.tasks.filter(function(x){return x.id===S.active})[0];
       if(t)t.pomo=(t.pomo||0)+1;
       save();renderTasks();renderStats();
-      toast("Sesi selesai. Ambil istirahat 5 menit.");
-      beep();setMode("pendek");
-    }else{toast("Istirahat selesai. Siap fokus lagi?");beep();setMode("fokus")}
+      toast(c.name+" selesai. Waktunya istirahat.");
+      beep();nextKind("rest");
+    }else{toast(c.name+" selesai. Siap lanjut?");beep();nextKind("fokus")}
   }
   function beep(){try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=660;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.8);o.start();o.stop(a.currentTime+.8)}catch(e){}}
   $("go").onclick=function(){
@@ -199,8 +219,29 @@ li.task.out{animation:out .28s ease-in forwards}
     if(left<=0)left=total;
     running=true;endAt=Date.now()+left*1000;timerId=setInterval(tick,250);drawTimer();
   };
-  $("reset").onclick=function(){setMode(mode)};
-  document.querySelectorAll(".modes button").forEach(function(b){b.onclick=function(){setMode(b.dataset.m)}});
+  $("reset").onclick=function(){select(S.sel)};
+  function renderChips(){
+    $("chips").innerHTML=S.timers.map(function(t){
+      var d=t.min>=60?Math.floor(t.min/60)+" j"+(t.min%60?" "+t.min%60+" m":""):t.min+" m";
+      return '<span class="chip'+(t.kind==="rest"?' rest':'')+'" data-id="'+t.id+'"'+(t.id===S.sel?' aria-current="true"':'')+'><button type="button" data-a="pick">'+esc(t.name)+'<small>'+d+'</small></button>'+(S.timers.length>1?'<button type="button" class="del" data-a="rm" aria-label="Hapus timer '+esc(t.name)+'">×</button>':'')+'</span>';
+    }).join("")+'<span class="chip new"><button type="button" data-a="new">+ Timer baru</button></span>';
+  }
+  $("chips").onclick=function(e){
+    var b=e.target.closest("button");if(!b)return;
+    var a=b.dataset.a,ch=b.closest(".chip"),id=+ch.dataset.id;
+    if(a==="new"){$("tform").classList.toggle("open");$("tName").focus()}
+    if(a==="pick")select(id);
+    if(a==="rm"){S.timers=S.timers.filter(function(t){return t.id!==id});if(S.sel===id)select(S.timers[0].id);else{save();renderChips()}}
+  };
+  var kind="fokus";
+  $("kind").onclick=function(e){var b=e.target.closest("button");if(!b)return;kind=b.dataset.k;this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b)})};
+  $("tSave").onclick=function(){
+    var name=$("tName").value.trim(),h=Math.max(0,parseInt($("tH").value)||0),m=Math.max(0,parseInt($("tM").value)||0),min=Math.min(h*60+m,720);
+    if(!name){$("tName").focus();toast("Beri nama timer dulu.");return}
+    if(min<1){toast("Durasi minimal 1 menit.");return}
+    var t={id:Date.now(),name:name.slice(0,24),min:min,kind:kind};
+    S.timers.push(t);$("tName").value="";$("tH").value=0;$("tM").value=25;$("tform").classList.remove("open");select(t.id);
+  };
 
   var tt;function toast(m){var e=$("toast");e.textContent=m;e.classList.add("show");clearTimeout(tt);tt=setTimeout(function(){e.classList.remove("show")},3200)}
 
@@ -244,7 +285,7 @@ li.task.out{animation:out .28s ease-in forwards}
   }
 
   renderTasks();renderStats();
-  var r=$("ring");r.classList.add("intro");
+  var c0=getTimer();total=c0.min*60;left=total;renderChips();var r=$("ring");r.classList.add("intro");
   requestAnimationFrame(function(){requestAnimationFrame(function(){drawTimer();setTimeout(function(){r.classList.remove("intro")},1600)})});
 })();
 </script>
