@@ -8,12 +8,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
 <style>
 :root{
-  --bg:#EDF0F7;--surface:#FFFFFF;--ink:#1A2140;--muted:#6B7391;--line:#DDE2EF;
+  --bg:#FFFFFF;--surface:#F5F7FC;--ink:#1A2140;--muted:#6B7391;--line:#DDE2EF;
   --accent:#3D5AFE;--accent-ink:#FFFFFF;--rest:#14A38B;--warn:#E8890C;--track:#E4E8F4;
   box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){
+@media not all{
   :root:not([data-theme="light"]){--bg:#10142A;--surface:#1A2040;--ink:#E9ECFA;--muted:#9AA3C7;--line:#2B3361;--accent:#7C93FF;--accent-ink:#10142A;--rest:#3ED1B6;--warn:#F5A94A;--track:#252C55;color-scheme:dark}
 }
 :root[data-theme="dark"]{--bg:#10142A;--surface:#1A2040;--ink:#E9ECFA;--muted:#9AA3C7;--line:#2B3361;--accent:#7C93FF;--accent-ink:#10142A;--rest:#3ED1B6;--warn:#F5A94A;--track:#252C55;color-scheme:dark}
@@ -38,7 +38,7 @@ h2{font-size:1.05rem;font-weight:600;margin:0 0 14px}
 .ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ringbox circle{fill:none;stroke-width:10;stroke-linecap:round}
 .ring-bg{stroke:var(--track)}
-.ring{stroke:var(--accent);stroke-dasharray:603.19;stroke-dashoffset:603.19;transition:stroke-dashoffset 1s linear,stroke .4s}
+.ring{stroke:#E5484D;stroke-dasharray:603.19;stroke-dashoffset:603.19;transition:stroke-dashoffset 1s linear,stroke .4s}
 .ring.intro{transition:stroke-dashoffset 1.5s cubic-bezier(.2,.8,.2,1),stroke .4s}
 .rest .ring{stroke:var(--rest)}
 .time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
